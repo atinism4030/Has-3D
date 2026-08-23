@@ -18,19 +18,6 @@ type BathroomGLBProps = {
   showerFloorMaterialId: string;
 };
 
-/**
- * WALL_XY:
- * Horizontal direction = world X
- * Vertical direction = world Y
- *
- * WALL_ZY:
- * Horizontal direction = world Z
- * Vertical direction = world Y
- *
- * FLOOR_XZ:
- * Horizontal direction = world X
- * Vertical direction = world Z
- */
 type TileProjection =
   | 'WALL_XY'
   | 'WALL_ZY'
@@ -46,8 +33,9 @@ function findMaterial(
   id: string
 ): TileMaterial {
   return (
-    materials.find((material) => material.id === id) ??
-    materials[0]
+    materials.find(
+      (material) => material.id === id
+    ) ?? materials[0]
   );
 }
 
@@ -59,10 +47,6 @@ function createPhysicalTileMaterial(
 ): THREE.MeshStandardMaterial {
   const texture = sourceTexture.clone();
 
-  /*
-   * Texture repeat nuk përdoret më për dimensionet fizike.
-   * Shader-i e llogarit çdo pllakë në metra.
-   */
   texture.wrapS = THREE.ClampToEdgeWrapping;
   texture.wrapT = THREE.ClampToEdgeWrapping;
   texture.repeat.set(1, 1);
@@ -106,25 +90,27 @@ function createPhysicalTileMaterial(
       ),
     };
 
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <common>',
-      `
-        #include <common>
+    shader.vertexShader =
+      shader.vertexShader.replace(
+        '#include <common>',
+        `
+          #include <common>
 
-        varying vec3 vPhysicalTileWorldPosition;
-      `
-    );
+          varying vec3 vPhysicalTileWorldPosition;
+        `
+      );
 
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `
-        #include <begin_vertex>
+    shader.vertexShader =
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+          #include <begin_vertex>
 
-        vPhysicalTileWorldPosition = (
-          modelMatrix * vec4(transformed, 1.0)
-        ).xyz;
-      `
-    );
+          vPhysicalTileWorldPosition = (
+            modelMatrix * vec4(transformed, 1.0)
+          ).xyz;
+        `
+      );
 
     shader.fragmentShader =
       shader.fragmentShader.replace(
@@ -176,28 +162,14 @@ function createPhysicalTileMaterial(
         `
           ${coordinateCode}
 
-          /*
-           * E zhvendosim pikën zero në fillim
-           * të sipërfaqes përkatëse.
-           */
           physicalSurfacePosition -=
             uPhysicalTileOrigin;
 
-          /*
-           * Pozicioni brenda një pllake fizike.
-           *
-           * Shembull:
-           * uPhysicalTileSize = 0.6 × 0.6 m
-           */
           vec2 physicalTilePosition = mod(
             physicalSurfacePosition,
             uPhysicalTileSize
           );
 
-          /*
-           * UV lokale vetëm brenda një pllake.
-           * Çdo imazh përfaqëson një pllakë.
-           */
           vec2 physicalTileUv =
             physicalTilePosition /
             uPhysicalTileSize;
@@ -207,10 +179,6 @@ function createPhysicalTileMaterial(
             physicalTileUv
           );
 
-          /*
-           * Distanca nga kufiri më i afërt
-           * i pllakës, në metra.
-           */
           vec2 distanceFromTileEdge = min(
             physicalTilePosition,
             uPhysicalTileSize -
@@ -222,19 +190,9 @@ function createPhysicalTileMaterial(
             distanceFromTileEdge.y
           );
 
-          /*
-           * Gjysma e fugës vendoset në secilën
-           * anë të kufirit.
-           *
-           * 0.003 m total = 3 mm.
-           */
           float halfGroutWidth =
             uPhysicalGroutWidth * 0.5;
 
-          /*
-           * Anti-aliasing që fuga të mos dridhet
-           * ose zhduket gjatë zoom-it.
-           */
           float groutAntiAlias = max(
             fwidth(nearestTileEdge) * 1.25,
             0.00015
@@ -265,7 +223,7 @@ function createPhysicalTileMaterial(
   };
 
   material.customProgramCacheKey = () => {
-    return `physical-tile-${projection}-v1`;
+    return `physical-tile-${projection}-v2`;
   };
 
   material.needsUpdate = true;
@@ -283,10 +241,6 @@ export default function BathroomGLB({
   const { scene } = useGLTF(
     '/models/bathrooms/Bathroom01.glb'
   );
-
-  /* ========================================= */
-  /* MATERIAL DATA                             */
-  /* ========================================= */
 
   const mainWallData = findMaterial(
     wallMaterials,
@@ -312,10 +266,6 @@ export default function BathroomGLB({
     showerFloorMaterialId
   );
 
-  /* ========================================= */
-  /* TEXTURES                                  */
-  /* ========================================= */
-
   const mainWallTexture = useTexture(
     mainWallData.texture
   );
@@ -336,17 +286,9 @@ export default function BathroomGLB({
     ? selectedShowerWallTexture
     : mainWallTexture;
 
-  /* ========================================= */
-  /* CLONE GLB SCENE                           */
-  /* ========================================= */
-
   const clonedScene = useMemo(() => {
     return scene.clone(true);
   }, [scene]);
-
-  /* ========================================= */
-  /* APPLY MATERIALS                           */
-  /* ========================================= */
 
   useEffect(() => {
     const createdMaterials: THREE.Material[] = [];
@@ -384,12 +326,13 @@ export default function BathroomGLB({
       object.castShadow = true;
       object.receiveShadow = true;
 
-      /* ===================================== */
-      /* LEFT WALL                             */
-      /* Width direction: Z                    */
-      /* Height direction: Y                   */
-      /* ===================================== */
-
+      /*
+       * MURI MAJTAS
+       *
+       * Përdor:
+       * horizontal = world Z
+       * vertical = world Y
+       */
       if (object.name === 'WALL_LEFT') {
         assignTileMaterial(
           object,
@@ -405,13 +348,15 @@ export default function BathroomGLB({
         return;
       }
 
-      /* ===================================== */
-      /* BACK WALL MAIN                        */
-      /* Width direction: X                    */
-      /* Height direction: Y                   */
-      /* ===================================== */
-
-      if (object.name === 'WALL_BACK_MAIN') {
+      /*
+       * MURI MBRAPA – PJESA KRYESORE
+       *
+       * Origjina fillon nga cepi i majtë
+       * i krejt murit.
+       */
+      if (
+        object.name === 'WALL_BACK_MAIN'
+      ) {
         assignTileMaterial(
           object,
           mainWallTexture,
@@ -426,12 +371,18 @@ export default function BathroomGLB({
         return;
       }
 
-      /* ===================================== */
-      /* BACK WALL SHOWER                      */
-      /* Shower begins at X = 0.30             */
-      /* 0.90 m = 0.60 m + 0.30 m cut         */
-      /* ===================================== */
-
+      /*
+       * MURI MBRAPA – SHOWER
+       *
+       * splitWall = true:
+       * Shower wall është zonë e veçantë dhe
+       * pllaka fillon nga X = 0.30.
+       *
+       * splitWall = false:
+       * Përdoret origjina X = -1.20 e krejt
+       * murit. Kjo bën që pllakat dhe fugat
+       * të vazhdojnë pa ndërprerje.
+       */
       if (
         object.name === 'WALL_BACK_SHOWER'
       ) {
@@ -441,7 +392,7 @@ export default function BathroomGLB({
           showerWallData,
           'WALL_XY',
           {
-            x: 0.3,
+            x: splitWall ? 0.3 : -1.2,
             y: 0,
           }
         );
@@ -449,12 +400,16 @@ export default function BathroomGLB({
         return;
       }
 
-      /* ===================================== */
-      /* RIGHT WALL MAIN                       */
-      /* Width direction: Z                    */
-      /* Height direction: Y                   */
-      /* ===================================== */
-
+      /*
+       * MURI DJATHTAS – PJESA KRYESORE
+       *
+       * splitWall = true:
+       * Zona kryesore fillon nga Z = -0.20.
+       *
+       * splitWall = false:
+       * Përdor origjinën Z = -1.10 të krejt
+       * murit, njësoj si shower wall.
+       */
       if (
         object.name === 'WALL_RIGHT_MAIN'
       ) {
@@ -464,7 +419,7 @@ export default function BathroomGLB({
           mainWallData,
           'WALL_ZY',
           {
-            x: -0.2,
+            x: splitWall ? -0.2 : -1.1,
             y: 0,
           }
         );
@@ -472,12 +427,17 @@ export default function BathroomGLB({
         return;
       }
 
-      /* ===================================== */
-      /* RIGHT WALL SHOWER                     */
-      /* Shower begins at Z = -1.10            */
-      /* 0.90 m = 0.60 m + 0.30 m cut         */
-      /* ===================================== */
-
+      /*
+       * MURI DJATHTAS – SHOWER
+       *
+       * Kjo pjesë fillon gjithmonë
+       * nga Z = -1.10.
+       *
+       * Kur splitWall është false,
+       * WALL_RIGHT_MAIN përdor të njëjtën
+       * origjinë dhe të dy mesh-et duken
+       * si një mur i vetëm.
+       */
       if (
         object.name === 'WALL_RIGHT_SHOWER'
       ) {
@@ -495,11 +455,9 @@ export default function BathroomGLB({
         return;
       }
 
-      /* ===================================== */
-      /* MAIN FLOOR                            */
-      /* Coordinates: X and Z                  */
-      /* ===================================== */
-
+      /*
+       * PODI KRYESOR
+       */
       if (object.name === 'FLOOR_MAIN') {
         assignTileMaterial(
           object,
@@ -515,12 +473,12 @@ export default function BathroomGLB({
         return;
       }
 
-      /* ===================================== */
-      /* SHOWER FLOOR                          */
-      /* 0.90 m × 0.90 m                       */
-      /* ===================================== */
-
-      if (object.name === 'FLOOR_SHOWER') {
+      /*
+       * PODI I SHOWER-IT
+       */
+      if (
+        object.name === 'FLOOR_SHOWER'
+      ) {
         assignTileMaterial(
           object,
           showerFloorTexture,
@@ -535,11 +493,12 @@ export default function BathroomGLB({
         return;
       }
 
-      /* ===================================== */
-      /* SHOWER GLASS                          */
-      /* ===================================== */
-
-      if (object.name === 'SHOWER_GLASS') {
+      /*
+       * XHAMI
+       */
+      if (
+        object.name === 'SHOWER_GLASS'
+      ) {
         const glassMaterial =
           new THREE.MeshPhysicalMaterial({
             color: new THREE.Color('#ffffff'),
@@ -560,18 +519,24 @@ export default function BathroomGLB({
         object.castShadow = false;
         object.receiveShadow = false;
 
-        createdMaterials.push(glassMaterial);
+        createdMaterials.push(
+          glassMaterial
+        );
       }
     });
 
     return () => {
-      createdTextures.forEach((texture) => {
-        texture.dispose();
-      });
+      createdTextures.forEach(
+        (texture) => {
+          texture.dispose();
+        }
+      );
 
-      createdMaterials.forEach((material) => {
-        material.dispose();
-      });
+      createdMaterials.forEach(
+        (material) => {
+          material.dispose();
+        }
+      );
     };
   }, [
     clonedScene,
